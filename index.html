@@ -93,6 +93,22 @@
       "validFrom": "2026-12-06"
     }
   ],
+  "specialOpeningHoursSpecification": [
+    {
+      "@type": "OpeningHoursSpecification",
+      "opens": "12:30",
+      "closes": "16:30",
+      "validFrom": "2026-11-29",
+      "validThrough": "2026-11-29"
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      "opens": "19:30",
+      "closes": "22:30",
+      "validFrom": "2026-11-29",
+      "validThrough": "2026-11-29"
+    }
+  ],
   "sameAs": [
     "https://www.instagram.com/trattopastas/"
   ],
@@ -1887,7 +1903,7 @@ const TEL_VISIBLE = '099 449 692';
 const TEL_YAN = { numero: '59898228306', visible: '098 228 306' };
 const TELEFONOS_ESPECIALES = [
   { desde: '2026-11-16', hasta: '2026-11-18', ...TEL_YAN },
-  { desde: '2026-11-20', hasta: '2026-11-27', ...TEL_YAN }
+  { desde: '2026-11-20', hasta: '2026-11-30', ...TEL_YAN }
 ];
 
 const MENU = {
@@ -1986,7 +2002,6 @@ const DOMINGOS_DESDE = '2026-12-06';
 // 1 lunes … 7 domingo, a partir de una fecha AAAA-MM-DD
 const diaDeFecha = fecha => (new Date(fecha + 'T12:00:00Z').getUTCDay() + 6) % 7 + 1;
 const horarioDe  = fecha => diaDeFecha(fecha) === 7 ? HORARIO_DOMINGO : HORARIO_SEMANA;
-const aperturaDe = fecha => horarioDe(fecha).abre;
 
 // días puntuales en que estiramos o recortamos el cierre. El motivo se anuncia
 // en "visitanos" la semana previa. Se pueden dejar vencidos: solo cuentan los de hoy en adelante.
@@ -1994,8 +2009,25 @@ const CIERRES_ESPECIALES = {
   '2026-11-06': { cierre: 23 * 60 + 0, motivo: 'por la llegada del Papa' }
 };
 
-const cierreDe = fecha => (CIERRES_ESPECIALES[fecha] || {}).cierre || horarioDe(fecha).cierra;
+// días puntuales con un horario entero propio, en uno o más turnos [abre, cierra].
+// Reemplazan el horario de ese día y abren aunque sea un domingo previo a DOMINGOS_DESDE.
+// El motivo (opcional) se anuncia en "visitanos" la semana previa, como los cierres especiales.
+const HORARIOS_ESPECIALES = {
+  '2026-11-29': {
+    turnos: [[12 * 60 + 30, 16 * 60 + 30], [19 * 60 + 30, 22 * 60 + 30]],
+    motivo: 'con ñoquis caseros hasta la noche'
+  }
+};
+
+// los turnos de un día, en orden: casi siempre uno solo
+const turnosDe = fecha => HORARIOS_ESPECIALES[fecha]
+  ? HORARIOS_ESPECIALES[fecha].turnos.map(([abre, cierra]) => ({ abre, cierra }))
+  : [{ abre: horarioDe(fecha).abre, cierra: (CIERRES_ESPECIALES[fecha] || {}).cierre || horarioDe(fecha).cierra }];
+const aperturaDe = fecha => turnosDe(fecha)[0].abre;
+const cierreDe   = fecha => turnosDe(fecha).slice(-1)[0].cierra;
 const comoHora = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+// "de 11:30 a 15:30", o "de 12:30 a 16:30 y de 19:30 a 22:30" si hay dos turnos
+const textoTurnos = fecha => turnosDe(fecha).map(t => 'de ' + comoHora(t.abre) + ' a ' + comoHora(t.cierra)).join(' y ');
 
 // feriados no laborables en Uruguay (ley 16.805): cerramos siempre.
 // Van como MM-DD porque son de fecha fija, así valen para cualquier año.
@@ -2042,8 +2074,9 @@ function feriadoDe(fecha){
 }
 
 // abrimos todos los días, salvo los feriados y los domingos previos a DOMINGOS_DESDE
+// (un domingo con horario especial abre igual)
 const abrimosEl = (dia, fecha) =>
-  !feriadoDe(fecha) && (dia !== 7 || fecha >= DOMINGOS_DESDE);
+  !feriadoDe(fecha) && (dia !== 7 || fecha >= DOMINGOS_DESDE || !!HORARIOS_ESPECIALES[fecha]);
 
 // el próximo día en que abrimos: su fecha y cómo nombrarlo ("mañana", "el martes")
 function proximoDiaAbierto(fecha, dia){
@@ -2061,14 +2094,19 @@ function proximoDiaAbierto(fecha, dia){
 
 function estadoLocal(){
   const { dia, fecha, minutos } = horaEnMontevideo();
-  const abre = comoHora(aperturaDe(fecha));
 
   if (abrimosEl(dia, fecha)){
-    if (minutos >= aperturaDe(fecha) && minutos < cierreDe(fecha)){
-      return { abierto: true, texto: 'abierto ahora', detalle: '· hasta las ' + comoHora(cierreDe(fecha)) };
+    const turnos = turnosDe(fecha);
+    const actual = turnos.find(t => minutos >= t.abre && minutos < t.cierra);
+    if (actual){
+      return { abierto: true, texto: 'abierto ahora', detalle: '· hasta las ' + comoHora(actual.cierra) };
     }
-    if (minutos < aperturaDe(fecha)){
-      return { abierto: false, texto: 'cerrado', detalle: '· abrimos hoy ' + abre, proximo: 'hoy a las ' + abre };
+    // antes de abrir, o en el corte entre dos turnos
+    const siguiente = turnos.find(t => minutos < t.abre);
+    if (siguiente){
+      const abre = comoHora(siguiente.abre);
+      const verbo = siguiente === turnos[0] ? '· abrimos hoy ' : '· volvemos hoy ';
+      return { abierto: false, texto: 'cerrado', detalle: verbo + abre, proximo: 'hoy a las ' + abre };
     }
   }
   // ya cerramos, o hoy no abrimos: buscamos el próximo día que sí, con SU horario
@@ -2100,6 +2138,7 @@ function pintarHorarioExtra(){
   // los días con un horario distinto al de siempre
   const eventos = {};
   for (const f of Object.keys(CIERRES_ESPECIALES)) eventos[f] = CIERRES_ESPECIALES[f].motivo;
+  for (const f of Object.keys(HORARIOS_ESPECIALES)) eventos[f] = HORARIOS_ESPECIALES[f].motivo || '';
 
   const proximas = Object.keys(eventos).filter(f => f >= hoy && f <= hasta).sort();
   if (!proximas.length){
@@ -2111,7 +2150,7 @@ function pintarHorarioExtra(){
     const d = new Date(f + 'T12:00:00Z');
     const cuando = (f === hoy ? 'hoy ' : f === manana ? 'mañana ' : 'el ') +
       NOMBRE_DIA[(d.getUTCDay() + 6) % 7 + 1] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1);
-    const horario = 'de ' + comoHora(aperturaDe(f)) + ' a ' + comoHora(cierreDe(f));
+    const horario = textoTurnos(f);
     return 'Abrimos ' + cuando + ' ' + horario + (eventos[f] ? ' ' + eventos[f] : '') + '.';
   }).join(' ');
 }
@@ -2144,6 +2183,8 @@ function esUltimaSemana(){
 }
 // días sueltos en que los ñoquis entran igual, fuera de la última semana del mes
 const NOQUIS_EXTRA = ['2026-11-06'];
+// días de la última semana en que ya no hay ñoquis (se terminaron antes de fin de mes)
+const NOQUIS_SIN = ['2026-11-30'];
 
 // cartel de la portada, solo en estas fechas
 const AVISOS_PORTADA = {
@@ -2153,10 +2194,25 @@ const AVISOS_PORTADA = {
     fotoAlt: 'Vaso de Tratto con ñoquis caseros al pesto, sostenido en la mano',
     titulo: 'hoy, los ñoquis de papa',
     texto: 'Viene el Papa y nos quedamos hasta las 23:00. Ñoquis caseros en la carta, por única vez fuera de fin de mes.'
+  },
+  '2026-11-27': {
+    titulo: 'ñoquis hasta el domingo',
+    texto: 'Este domingo abrimos de 12:30 a 16:30 y de 19:30 a 22:30. Ñoquis caseros hasta el domingo a la noche.'
+  },
+  '2026-11-28': {
+    titulo: 'ñoquis hasta el domingo',
+    texto: 'Mañana domingo abrimos de 12:30 a 16:30 y de 19:30 a 22:30. Ñoquis caseros hasta la noche.'
+  },
+  '2026-11-29': {
+    titulo: 'hoy, ñoquis hasta la noche',
+    texto: 'Abrimos de 12:30 a 16:30 y de 19:30 a 22:30. Último día de ñoquis del mes.'
   }
 };
 
-const hayNoquis = () => esUltimaSemana() || NOQUIS_EXTRA.includes(horaEnMontevideo().fecha);
+const hayNoquis = () => {
+  const hoy = horaEnMontevideo().fecha;
+  return (esUltimaSemana() && !NOQUIS_SIN.includes(hoy)) || NOQUIS_EXTRA.includes(hoy);
+};
 const pastasDisponibles = () => MENU.pastas.filter(p => !p.soloUltimaSemana || hayNoquis());
 
 const sel = {
@@ -2241,16 +2297,14 @@ function pintarCampoHora(){
   const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   hora.min = hhmm(aperturaDe(fecha));
   hora.max = hhmm(cierreDe(fecha));
-  document.getElementById('hora-rango').textContent =
-    '(entre ' + comoHora(aperturaDe(fecha)) + ' y ' + comoHora(cierreDe(fecha)) + ')';
+  document.getElementById('hora-rango').textContent = '(' + turnosDe(fecha)
+    .map(t => 'entre ' + comoHora(t.abre) + ' y ' + comoHora(t.cierra)).join(' o ') + ')';
 }
 
 function horaValida(){
   const hora = document.getElementById('hora');
   const error = document.getElementById('hora-error');
   const fechaHoy = horaEnMontevideo().fecha;
-  const apertura = aperturaDe(fechaHoy);
-  const cierre = cierreDe(fechaHoy);
 
   let problema = '';
   if (hora.value === ''){
@@ -2259,8 +2313,8 @@ function horaValida(){
     const [h, m] = hora.value.split(':').map(Number);
     const minutos = h * 60 + m;
     // la hora de cierre entra: es el último momento para pasar a buscarlo
-    if (minutos < apertura || minutos > cierre){
-      problema = 'Atendemos de ' + comoHora(apertura) + ' a ' + comoHora(cierre) + '.';
+    if (!turnosDe(fechaHoy).some(t => minutos >= t.abre && minutos <= t.cierra)){
+      problema = 'Atendemos ' + textoTurnos(fechaHoy) + '.';
     }
   }
   error.textContent = problema;
