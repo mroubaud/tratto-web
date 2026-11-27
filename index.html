@@ -107,6 +107,20 @@
       "closes": "22:30",
       "validFrom": "2026-11-29",
       "validThrough": "2026-11-29"
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      "opens": "00:00",
+      "closes": "00:00",
+      "validFrom": "2026-12-24",
+      "validThrough": "2026-12-26"
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      "opens": "00:00",
+      "closes": "00:00",
+      "validFrom": "2026-12-31",
+      "validThrough": "2027-01-02"
     }
   ],
   "sameAs": [
@@ -2073,10 +2087,25 @@ function feriadoDe(fecha){
   return FERIADOS[mmdd];
 }
 
-// abrimos todos los días, salvo los feriados y los domingos previos a DOMINGOS_DESDE
-// (un domingo con horario especial abre igual)
+// períodos en que cerramos aunque fueran días de abrir (fiestas, vacaciones).
+// Fechas de Montevideo, ambas incluidas. Se pueden dejar vencidos.
+const CIERRES = [
+  { desde: '2026-12-24', hasta: '2026-12-26' },
+  { desde: '2026-12-31', hasta: '2027-01-02' }
+];
+const cierreQueIncluye = fecha => CIERRES.find(c => fecha >= c.desde && fecha <= c.hasta);
+
+// abrimos todos los días, salvo los feriados, los períodos de CIERRES y los domingos
+// previos a DOMINGOS_DESDE (un domingo con horario especial abre igual)
 const abrimosEl = (dia, fecha) =>
-  !feriadoDe(fecha) && (dia !== 7 || fecha >= DOMINGOS_DESDE || !!HORARIOS_ESPECIALES[fecha]);
+  !feriadoDe(fecha) && !cierreQueIncluye(fecha) &&
+  (dia !== 7 || fecha >= DOMINGOS_DESDE || !!HORARIOS_ESPECIALES[fecha]);
+
+// "jueves 24/12"
+const nombreFecha = fecha => {
+  const d = new Date(fecha + 'T12:00:00Z');
+  return NOMBRE_DIA[(d.getUTCDay() + 6) % 7 + 1] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1);
+};
 
 // el próximo día en que abrimos: su fecha y cómo nombrarlo ("mañana", "el martes")
 function proximoDiaAbierto(fecha, dia){
@@ -2112,7 +2141,8 @@ function estadoLocal(){
   // ya cerramos, o hoy no abrimos: buscamos el próximo día que sí, con SU horario
   const prox = proximoDiaAbierto(fecha, dia);
   const abreProx = comoHora(aperturaDe(prox.fecha));
-  const feriado = feriadoDe(fecha);
+  // en un cierre de varios días sirve más saber cuándo volvemos que el nombre del feriado
+  const feriado = cierreQueIncluye(fecha) ? '' : feriadoDe(fecha);
   return {
     abierto: false,
     texto: 'cerrado',
@@ -2141,18 +2171,28 @@ function pintarHorarioExtra(){
   for (const f of Object.keys(HORARIOS_ESPECIALES)) eventos[f] = HORARIOS_ESPECIALES[f].motivo || '';
 
   const proximas = Object.keys(eventos).filter(f => f >= hoy && f <= hasta).sort();
-  if (!proximas.length){
+  const textos = proximas.map(f => {
+    const cuando = (f === hoy ? 'hoy ' : f === manana ? 'mañana ' : 'el ') + nombreFecha(f);
+    const horario = textoTurnos(f);
+    return 'Abrimos ' + cuando + ' ' + horario + (eventos[f] ? ' ' + eventos[f] : '') + '.';
+  });
+
+  // los cierres de varios días se avisan con dos semanas, que la gente se organice
+  const avisoCierres = corrido(14);
+  for (const c of CIERRES.filter(c => c.hasta >= hoy && c.desde <= avisoCierres)){
+    const vuelta = proximoDiaAbierto(c.hasta, diaDeFecha(c.hasta));
+    textos.push((c.desde <= hoy
+        ? 'Cerramos hasta el ' + nombreFecha(c.hasta) + ' inclusive.'
+        : 'Cerramos del ' + nombreFecha(c.desde) + ' al ' + nombreFecha(c.hasta) + ' inclusive.') +
+      ' Volvemos el ' + nombreFecha(vuelta.fecha) + ' a las ' + comoHora(aperturaDe(vuelta.fecha)) + '.');
+  }
+
+  if (!textos.length){
     cont.hidden = true;
     return;
   }
   cont.hidden = false;
-  cont.textContent = proximas.map(f => {
-    const d = new Date(f + 'T12:00:00Z');
-    const cuando = (f === hoy ? 'hoy ' : f === manana ? 'mañana ' : 'el ') +
-      NOMBRE_DIA[(d.getUTCDay() + 6) % 7 + 1] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1);
-    const horario = textoTurnos(f);
-    return 'Abrimos ' + cuando + ' ' + horario + (eventos[f] ? ' ' + eventos[f] : '') + '.';
-  }).join(' ');
+  cont.textContent = textos.join(' ');
 }
 
 function pintarEstado(){
