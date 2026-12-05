@@ -1912,12 +1912,15 @@
 const TEL_WA = '59899449692';
 const TEL_VISIBLE = '099 449 692';
 
-// períodos en que atendemos por el WhatsApp de Yan (AAAA-MM-DD, fechas de
+// períodos en que atendemos por otro WhatsApp, el de Yan o el de Daniel (AAAA-MM-DD, fechas de
 // Montevideo, ambas incluidas). Se pueden dejar vencidos: solo cuenta el de hoy.
 const TEL_YAN = { numero: '59898228306', visible: '098 228 306' };
+const TEL_DANIEL = { numero: '59898284888', visible: '098 284 888' };
 const TELEFONOS_ESPECIALES = [
   { desde: '2026-11-16', hasta: '2026-11-18', ...TEL_YAN },
-  { desde: '2026-11-20', hasta: '2026-12-06', ...TEL_YAN }
+  { desde: '2026-11-20', hasta: '2026-12-05', ...TEL_YAN },
+  { desde: '2026-12-06', hasta: '2026-12-06', ...TEL_DANIEL },
+  { desde: '2026-12-07', hasta: '2026-12-13', ...TEL_YAN }
 ];
 
 const MENU = {
