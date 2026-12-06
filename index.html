@@ -108,6 +108,10 @@
       "validFrom": "2026-11-29",
       "validThrough": "2026-11-29"
     },
+    { "@type": "OpeningHoursSpecification", "opens": "11:30", "closes": "15:30", "validFrom": "2026-12-10", "validThrough": "2026-12-12" },
+    { "@type": "OpeningHoursSpecification", "opens": "19:30", "closes": "22:30", "validFrom": "2026-12-10", "validThrough": "2026-12-12" },
+    { "@type": "OpeningHoursSpecification", "opens": "11:30", "closes": "15:30", "validFrom": "2026-12-17", "validThrough": "2026-12-19" },
+    { "@type": "OpeningHoursSpecification", "opens": "19:30", "closes": "22:30", "validFrom": "2026-12-17", "validThrough": "2026-12-19" },
     {
       "@type": "OpeningHoursSpecification",
       "opens": "00:00",
@@ -2036,6 +2040,17 @@ const HORARIOS_ESPECIALES = {
   }
 };
 
+// noches en que, además del mediodía, abrimos de 19:30 a 22:30 solo para pedidos
+// (para retirar, por la web o WhatsApp, y por PedidosYa). Se anuncian todas juntas en "visitanos".
+const NOCHE_DE_PEDIDOS = [19 * 60 + 30, 22 * 60 + 30];
+const NOCHES_DE_PEDIDOS = ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-17', '2026-12-18', '2026-12-19'];
+for (const f of NOCHES_DE_PEDIDOS){
+  HORARIOS_ESPECIALES[f] = HORARIOS_ESPECIALES[f] || {
+    turnos: [[horarioDe(f).abre, horarioDe(f).cierra], NOCHE_DE_PEDIDOS],
+    nocheDePedidos: true
+  };
+}
+
 // los turnos de un día, en orden: casi siempre uno solo
 const turnosDe = fecha => HORARIOS_ESPECIALES[fecha]
   ? HORARIOS_ESPECIALES[fecha].turnos.map(([abre, cierra]) => ({ abre, cierra }))
@@ -2104,6 +2119,13 @@ const abrimosEl = (dia, fecha) =>
   !feriadoDe(fecha) && !cierreQueIncluye(fecha) &&
   (dia !== 7 || fecha >= DOMINGOS_DESDE || !!HORARIOS_ESPECIALES[fecha]);
 
+// la fecha AAAA-MM-DD corrida unos días
+const corridoDesde = (fecha, dias) => {
+  const d = new Date(fecha + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+
 // "jueves 24/12"
 const nombreFecha = fecha => {
   const d = new Date(fecha + 'T12:00:00Z');
@@ -2131,7 +2153,9 @@ function estadoLocal(){
     const turnos = turnosDe(fecha);
     const actual = turnos.find(t => minutos >= t.abre && minutos < t.cierra);
     if (actual){
-      return { abierto: true, texto: 'abierto ahora', detalle: '· hasta las ' + comoHora(actual.cierra) };
+      const soloPedidos = (HORARIOS_ESPECIALES[fecha] || {}).nocheDePedidos && actual.abre === NOCHE_DE_PEDIDOS[0];
+      return { abierto: true, texto: 'abierto ahora',
+        detalle: (soloPedidos ? '· solo pedidos, ' : '· ') + 'hasta las ' + comoHora(actual.cierra) };
     }
     // antes de abrir, o en el corte entre dos turnos
     const siguiente = turnos.find(t => minutos < t.abre);
@@ -2171,7 +2195,9 @@ function pintarHorarioExtra(){
   // los días con un horario distinto al de siempre
   const eventos = {};
   for (const f of Object.keys(CIERRES_ESPECIALES)) eventos[f] = CIERRES_ESPECIALES[f].motivo;
-  for (const f of Object.keys(HORARIOS_ESPECIALES)) eventos[f] = HORARIOS_ESPECIALES[f].motivo || '';
+  for (const f of Object.keys(HORARIOS_ESPECIALES)){
+    if (!HORARIOS_ESPECIALES[f].nocheDePedidos) eventos[f] = HORARIOS_ESPECIALES[f].motivo || '';
+  }
 
   const proximas = Object.keys(eventos).filter(f => f >= hoy && f <= hasta).sort();
   const textos = proximas.map(f => {
@@ -2179,6 +2205,21 @@ function pintarHorarioExtra(){
     const horario = textoTurnos(f);
     return 'Abrimos ' + cuando + ' ' + horario + (eventos[f] ? ' ' + eventos[f] : '') + '.';
   });
+
+  // las noches de pedidos van en una sola frase: "Jueves 10/12, viernes 11/12 y sábado 12/12 también…"
+  // solo la tanda más próxima (jueves a sábado), y la de hoy deja de anunciarse cuando ya cerramos
+  const yaCerroHoy = horaEnMontevideo().minutos >= NOCHE_DE_PEDIDOS[1];
+  const pendientes = NOCHES_DE_PEDIDOS
+    .filter(f => (f > hoy || (f === hoy && !yaCerroHoy)) && f <= hasta && abrimosEl(diaDeFecha(f), f)).sort();
+  const finTanda = pendientes.length ? corridoDesde(pendientes[0], 2) : '';
+  const noches = pendientes.filter(f => f <= finTanda)
+    .map(f => f === hoy ? 'hoy' : f === manana ? 'mañana ' + nombreFecha(f) : nombreFecha(f));
+  if (noches.length){
+    const lista = noches.length > 1 ? noches.slice(0, -1).join(', ') + ' y ' + noches.slice(-1)[0] : noches[0];
+    textos.push(lista.charAt(0).toUpperCase() + lista.slice(1) + ' también abrimos de noche, de ' +
+      comoHora(NOCHE_DE_PEDIDOS[0]) + ' a ' + comoHora(NOCHE_DE_PEDIDOS[1]) +
+      ', solo para pedidos: para retirar (por la web o WhatsApp) o por PedidosYa.');
+  }
 
   // los cierres de varios días se avisan con dos semanas, que la gente se organice
   const avisoCierres = corrido(14);
@@ -2399,7 +2440,14 @@ function pintarTelefono(){
 
 function pintarAvisoPortada(){
   const cont = document.getElementById('aviso-portada');
-  const aviso = AVISOS_PORTADA[horaEnMontevideo().fecha];
+  const { fecha, minutos } = horaEnMontevideo();
+  // las noches de pedidos tienen su aviso de siempre (hasta que cerramos), salvo que la fecha traiga uno propio
+  const nocheDePedidos = NOCHES_DE_PEDIDOS.includes(fecha) && minutos < NOCHE_DE_PEDIDOS[1];
+  const aviso = AVISOS_PORTADA[fecha] || (nocheDePedidos ? {
+    titulo: 'esta noche, también',
+    texto: 'De ' + comoHora(NOCHE_DE_PEDIDOS[0]) + ' a ' + comoHora(NOCHE_DE_PEDIDOS[1]) +
+      ' tomamos pedidos: para retirar (por la web o WhatsApp) o por PedidosYa.'
+  } : null);
 
   document.getElementById('sello-mitra').toggleAttribute('hidden', !(aviso && aviso.ilustracion));
   if (aviso && aviso.foto){
