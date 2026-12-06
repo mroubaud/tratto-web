@@ -128,7 +128,8 @@
     }
   ],
   "sameAs": [
-    "https://www.instagram.com/trattopastas/"
+    "https://www.instagram.com/trattopastas/",
+    "https://www.pedidosya.com.uy/restaurantes/montevideo/tratto-6f3b60e2-0eb6-48a1-b441-73c619858222-menu"
   ],
   "hasMenu": {
     "@type": "Menu",
@@ -197,7 +198,7 @@
   },
   "acceptsReservations": "False",
   "hasDeliveryMethod": "http://purl.org/goodrelations/v1#PickUp",
-  "potentialAction": {
+  "potentialAction": [{
     "@type": "OrderAction",
     "target": {
       "@type": "EntryPoint",
@@ -209,7 +210,20 @@
       ]
     },
     "deliveryMethod": "http://purl.org/goodrelations/v1#PickUp"
-  }
+  }, {
+    "@type": "OrderAction",
+    "target": {
+      "@type": "EntryPoint",
+      "urlTemplate": "https://www.pedidosya.com.uy/restaurantes/montevideo/tratto-6f3b60e2-0eb6-48a1-b441-73c619858222-menu",
+      "inLanguage": "es",
+      "actionPlatform": [
+        "http://schema.org/DesktopWebPlatform",
+        "http://schema.org/MobileWebPlatform",
+        "http://schema.org/IOSPlatform",
+        "http://schema.org/AndroidPlatform"
+      ]
+    }
+  }]
 }
 </script>
 
@@ -1835,7 +1849,7 @@
 
       <div class="info-item">
         <h4>🥡 cómo pedir</h4>
-        <p>Armás tu plato acá arriba, lo mandás por WhatsApp y te escribimos cuando esté casi pronto. Por ahora trabajamos con <strong>retiro en el local</strong>.</p>
+        <p>Armás tu plato acá arriba, lo mandás por WhatsApp y te escribimos cuando esté casi pronto. Retirás en el local, o lo pedís con <strong>delivery por PedidosYa</strong> en el mismo horario.</p>
         <p data-pedidosya-bloque hidden>
           <a data-pedidosya class="btn-secondary btn-chico" target="_blank" rel="noopener">pedí por PedidosYa</a>
         </p>
@@ -1929,7 +1943,7 @@ const TEL_VISIBLE = '099 449 692';
 
 // la tienda de Tratto en PedidosYa. Mientras esté vacío, el botón y el enlace de "visitanos"
 // quedan ocultos y la palabra "PedidosYa" de los avisos va como texto suelto.
-const LINK_PEDIDOSYA = '';
+const LINK_PEDIDOSYA = 'https://www.pedidosya.com.uy/restaurantes/montevideo/tratto-6f3b60e2-0eb6-48a1-b441-73c619858222-menu';
 
 // períodos en que atendemos por otro WhatsApp, el de Yan o el de Daniel (AAAA-MM-DD, fechas de
 // Montevideo, ambas incluidas). Se pueden dejar vencidos: solo cuenta el de hoy.
