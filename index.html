@@ -569,6 +569,13 @@
     color: var(--crema-claro);
     transform: translateY(-3px);
   }
+  /* botón más discreto, dentro de un bloque de texto (PedidosYa en "visitanos") */
+  .btn-chico{
+    font-size: 18px;
+    padding: 8px 22px;
+    margin-top: 6px;
+  }
+  [data-pedidosya-bloque][hidden]{ display: none; }
 
   @keyframes fadeUp{
     from{ opacity:0; transform: translateY(20px); }
@@ -1822,12 +1829,16 @@
         <p>
           WhatsApp: <a href="https://wa.me/59899449692" data-wa data-wa-texto target="_blank" rel="noopener">099 449 692</a><br/>
           Instagram: <a href="https://www.instagram.com/trattopastas/" target="_blank" rel="noopener">@trattopastas</a>
+          <span data-pedidosya-bloque hidden><br/>PedidosYa: <a data-pedidosya target="_blank" rel="noopener">Tratto Pastas</a></span>
         </p>
       </div>
 
       <div class="info-item">
         <h4>🥡 cómo pedir</h4>
         <p>Armás tu plato acá arriba, lo mandás por WhatsApp y te escribimos cuando esté casi pronto. Por ahora trabajamos con <strong>retiro en el local</strong>.</p>
+        <p data-pedidosya-bloque hidden>
+          <a data-pedidosya class="btn-secondary btn-chico" target="_blank" rel="noopener">pedí por PedidosYa</a>
+        </p>
       </div>
 
     </div>
@@ -1915,6 +1926,10 @@
 // Número de WhatsApp del local en formato internacional (sin el 0 nacional)
 const TEL_WA = '59899449692';
 const TEL_VISIBLE = '099 449 692';
+
+// la tienda de Tratto en PedidosYa. Mientras esté vacío, el botón y el enlace de "visitanos"
+// quedan ocultos y la palabra "PedidosYa" de los avisos va como texto suelto.
+const LINK_PEDIDOSYA = '';
 
 // períodos en que atendemos por otro WhatsApp, el de Yan o el de Daniel (AAAA-MM-DD, fechas de
 // Montevideo, ambas incluidas). Se pueden dejar vencidos: solo cuenta el de hoy.
@@ -2236,7 +2251,7 @@ function pintarHorarioExtra(){
     return;
   }
   cont.hidden = false;
-  cont.textContent = textos.join(' ');
+  textoConPedidosYa(cont, textos.join(' '));
 }
 
 function pintarEstado(){
@@ -2438,6 +2453,32 @@ function pintarTelefono(){
   });
 }
 
+// muestra el botón y el enlace de PedidosYa, si ya tenemos el link
+function pintarPedidosYa(){
+  document.querySelectorAll('[data-pedidosya-bloque]').forEach(el => { el.hidden = !LINK_PEDIDOSYA; });
+  if (LINK_PEDIDOSYA) document.querySelectorAll('[data-pedidosya]').forEach(a => { a.href = LINK_PEDIDOSYA; });
+}
+
+// pone un texto en el elemento, con cada "PedidosYa" convertido en enlace a la tienda (si hay link)
+function textoConPedidosYa(el, texto){
+  el.textContent = '';
+  texto.split('PedidosYa').forEach((parte, i) => {
+    if (i > 0){
+      if (LINK_PEDIDOSYA){
+        const a = document.createElement('a');
+        a.href = LINK_PEDIDOSYA;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'PedidosYa';
+        el.appendChild(a);
+      } else {
+        el.appendChild(document.createTextNode('PedidosYa'));
+      }
+    }
+    el.appendChild(document.createTextNode(parte));
+  });
+}
+
 function pintarAvisoPortada(){
   const cont = document.getElementById('aviso-portada');
   const { fecha, minutos } = horaEnMontevideo();
@@ -2464,7 +2505,7 @@ function pintarAvisoPortada(){
   // es un <svg>: .hidden no se refleja como en HTML, hay que tocar el atributo
   document.getElementById('aviso-ilustracion').toggleAttribute('hidden', !aviso.ilustracion);
   document.getElementById('aviso-titulo').textContent = aviso.titulo;
-  document.getElementById('aviso-texto').textContent = aviso.texto;
+  textoConPedidosYa(document.getElementById('aviso-texto'), aviso.texto);
 }
 
 function pintarNotaNoquis(){
@@ -2751,6 +2792,7 @@ pintarAlfredo();
 pintarNotaNoquis();
 pintarAvisoPortada();
 pintarTelefono();
+pintarPedidosYa();
 pintarDomingosDesde();
 pintarCampoHora();
 pintarSalsas();
