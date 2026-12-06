@@ -6,7 +6,7 @@
 
 <!-- ===== SEO BÁSICO ===== -->
 <title>Tratto Pastas · Pasta fresca artesanal en Montevideo Centro</title>
-<meta name="description" content="Pasta fresca artesanal en el Centro de Montevideo. Armá tu plato en la web —fetuccini, cappellettis de calabaza, raviolones de jamón y queso y milanesa con salsas caseras—, mandalo por WhatsApp y pasá a buscarlo. Lunes a sábados de 11:30 a 15:30 y domingos de 12:00 a 16:00." />
+<meta name="description" content="Pasta fresca artesanal en el Centro de Montevideo. Armá tu plato en la web —fetuccini, cappellettis de calabaza, raviolones de jamón y queso y milanesa con salsas caseras—, mandalo por WhatsApp y pasá a buscarlo. Lunes a sábados de 11:30 a 15:30 y domingos de 12:30 a 16:30." />
 <meta name="keywords" content="pasta fresca Montevideo, fetuccini artesanal, pastas caseras Centro Montevideo, pastería Uruguay, pasta para llevar Montevideo, Tratto pastas" />
 <meta name="author" content="Tratto Pastas" />
 <meta name="robots" content="index, follow" />
@@ -88,8 +88,8 @@
     {
       "@type": "OpeningHoursSpecification",
       "dayOfWeek": ["Sunday"],
-      "opens": "12:00",
-      "closes": "16:00",
+      "opens": "12:30",
+      "closes": "16:30",
       "validFrom": "2026-12-06"
     }
   ],
@@ -1559,7 +1559,7 @@
 <nav>
   <div class="nav-izq">
     <a href="#inicio"><img src="tratto-logo.svg" alt="Tratto Pastas - Pasta fresca artesanal Montevideo" class="logo-mini" /></a>
-    <!-- Indicador abierto / cerrado · se calcula con el horario del local (lun-sáb 11:30-15:30, domingos 12:00-16:00, menos feriados) -->
+    <!-- Indicador abierto / cerrado · se calcula con el horario del local (lun-sáb 11:30-15:30, domingos 12:30-16:30, menos feriados) -->
     <span class="estado" id="estado" role="status" aria-live="polite">
       <span class="punto" aria-hidden="true"></span>
       <span class="estado-texto">—</span>
@@ -1808,7 +1808,7 @@
 
       <div class="info-item">
         <h4>🕐 horario</h4>
-        <p>Lunes a sábados<br/>de 11:30 a 15:30<br/><br/>Domingos<br/>de 12:00 a 16:00<span id="domingos-desde"></span></p>
+        <p>Lunes a sábados<br/>de 11:30 a 15:30<br/><br/>Domingos<br/>de 12:30 a 16:30<span id="domingos-desde"></span></p>
         <p class="horario-nota">Cerramos los feriados no laborables y el Día del Gastronómico.</p>
         <p class="horario-extra" id="horario-extra" hidden></p>
       </div>
@@ -2011,7 +2011,7 @@ const salsasDe = pasta => pasta.salsasIncluidas
 /* ---------- horario del local ---------- */
 // horario habitual. Los domingos abrimos más tarde y cerramos más tarde que el resto.
 const HORARIO_SEMANA  = { abre: 11 * 60 + 30, cierra: 15 * 60 + 30 };   // lunes a sábado
-const HORARIO_DOMINGO = { abre: 12 * 60,      cierra: 16 * 60      };   // domingos
+const HORARIO_DOMINGO = { abre: 12 * 60 + 30, cierra: 16 * 60 + 30 };   // domingos
 
 // el primer domingo que abrimos. Antes de esta fecha los domingos cerramos.
 const DOMINGOS_DESDE = '2026-12-06';
