@@ -1947,9 +1947,13 @@ const LINK_PEDIDOSYA = 'https://www.pedidosya.com.uy/restaurantes/montevideo/tra
 
 // períodos en que atendemos por otro WhatsApp, el de Yan o el de Daniel (AAAA-MM-DD, fechas de
 // Montevideo, ambas incluidas). Se pueden dejar vencidos: solo cuenta el de hoy.
+// Un período puede limitarse a una franja horaria con horas: [desde, hasta) en minutos;
+// gana el primero de la lista que coincide, así que las franjas van antes que los días enteros.
 const TEL_YAN = { numero: '59898228306', visible: '098 228 306' };
 const TEL_DANIEL = { numero: '59898284888', visible: '098 284 888' };
 const TELEFONOS_ESPECIALES = [
+  // jueves 10/12 de noche, para retirar en el local: Dani
+  { desde: '2026-12-10', hasta: '2026-12-10', horas: [19 * 60 + 30, 23 * 60], ...TEL_DANIEL },
   { desde: '2026-11-16', hasta: '2026-11-18', ...TEL_YAN },
   { desde: '2026-11-20', hasta: '2026-12-05', ...TEL_YAN },
   { desde: '2026-12-06', hasta: '2026-12-06', ...TEL_DANIEL },
@@ -2452,8 +2456,9 @@ function pintarDomingosDesde(){
 }
 
 const telefonoDeHoy = () => {
-  const hoy = horaEnMontevideo().fecha;
-  return TELEFONOS_ESPECIALES.find(p => hoy >= p.desde && hoy <= p.hasta)
+  const { fecha: hoy, minutos } = horaEnMontevideo();
+  return TELEFONOS_ESPECIALES.find(p => hoy >= p.desde && hoy <= p.hasta &&
+        (!p.horas || (minutos >= p.horas[0] && minutos < p.horas[1])))
       || { numero: TEL_WA, visible: TEL_VISIBLE };
 };
 
@@ -2798,6 +2803,7 @@ function avisar(mensaje){
 /* ---------- arranque ---------- */
 pintarEstado();
 setInterval(pintarEstado, 60000);
+setInterval(pintarTelefono, 60000);   // el número puede cambiar a una hora (una franja de Dani o de Yan)
 pintarHorarioExtra();
 
 pintarPastas();
